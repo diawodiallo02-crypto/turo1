@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turo Fleet Management Pro</title>
+    <!-- PapaParse for CSV reading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Chart.js for Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* CSS Variables for Dark Mode Support */
+        :root {
+            --bg-color: #f8f9fa;
+            --text-color: #1a1a1a;
+            --card-bg: #ffffff;
+            --border-color: #dee2e6;
+            --primary: #5238FF;
+            --success: #48E593;
+            --warning: #FFB340;
+            --danger: #E54848;
+            --text-muted: #6b7280;
+        }
+
+        .dark-mode {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --card-bg: #1e1e1e;
+            --border-color: #333;
+            --primary: #7a66ff;
+            --text-muted: #9ca3af;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 30px;
+            max-width: 1200px;
+            margin: auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Header & Dark Mode Toggle */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .header h2 { margin: 0; font-size: 2rem; letter-spacing: -0.5px; }
+        .theme-toggle {
+            background: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .theme-toggle:hover { filter: brightness(0.9); }
+
+        /* Full Screen Drag Zone Overlay */
+        #drop-zone-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(82, 56, 255, 0.9);
+            z-index: 9999; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; font-weight: bold; color: white; border: 8px dashed white;
+            box-sizing: border-box;
+        }
+        #drop-zone-fallback {
+            width: 100%; padding: 40px 0; border: 3px dashed var(--primary);
+            border-radius: 10px; text-align: center; color: var(--primary);
+            font-size: 1.2rem; font-weight: bold; margin-bottom: 20px; cursor: pointer;
+        }
+
+        /* Summary Cards */
+        .summary-cards {
+            display: none;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: var(--card-bg); padding: 20px; border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid var(--border-color);
+            text-align: left;
+        }
+        .card h3 { margin: 0 0 10px 0; font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;}
+        .card .value { font-size: 2rem; font-weight: bold; color: var(--text-color); }
+        .card .value.green { color: var(--success); }
+        .card .value.red { color: var(--danger); }
+
+        /* Tabs */
+        .tabs {
+            display: none; border-bottom: 2px solid var(--border-color); margin-bottom: 20px; overflow-x: auto; white-space: nowrap;
+        }
+        .tab-btn {
+            background: none; border: none; padding: 12px 20px; font-size: 1rem;
+            cursor: pointer; color: var(--text-muted); border-bottom: 3px solid transparent; margin-bottom: -2px; font-weight: 500;
+        }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: bold; }
+        .tab-content { display: none; background: var(--card-bg); padding: 25px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .tab-content.active { display: block; }
+
+        /* Filters & Inputs */
+        .controls-row { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        select, input { padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); font-size: 0.95rem;}
+        button.action-btn { padding: 10px 18px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;}
+        button.action-btn:hover { opacity: 0.9; }
+        
+        /* Checkboxes */
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 15px; }
+        .checkbox-label { background: var(--bg-color); border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 20px; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; transition: 0.2s;}
+        .checkbox-label:hover { border-color: var(--primary); }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid var(--border-color); padding: 12px; text-align: left; font-size: 0.95rem;}
+        th { background-color: var(--bg-color); color: var(--text-muted); font-weight: 600;}
+        .text-right { text-align: right; }
+        .high-earn { color: var(--success); font-weight: bold; }
+        .negative-earn { color: var(--danger); }
+
+        /* Chart Area & Legend */
+        .chart-container { position: relative; height: 380px; width: 100%; margin-top: 10px; }
+        .custom-legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        .legend-item { display: flex; align-items: center; font-size: 1rem; color: var(--text-color); }
+        .color-box { width: 16px; height: 16px; border-radius: 4px; margin-right: 8px; }
+        .legend-amount { font-weight: bold; margin-right: 6px; }
+        
+        .delete-btn { background: var(--danger); color: white; border: none; border-radius: 4px; cursor: pointer; padding: 6px 12px;}
+
+        /* Kanban Board for Fleet Status */
+        .kanban-board { display: flex; gap: 20px; margin-top: 20px; overflow-x: auto; padding-bottom: 10px; }
+        .kanban-col { flex: 1; min-width: 280px; background: rgba(0,0,0,0.03); border-radius: 10px; padding: 15px; border: 1px solid var(--border-color); min-height: 300px; display: flex; flex-direction: column;}
+        .dark-mode .kanban-col { background: rgba(255,255,255,0.02); }
+        .kanban-col h3 { margin-top: 0; font-size: 1.1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 15px; display:flex; align-items:center; gap: 8px;}
+        .vehicle-card { background: var(--card-bg); padding: 18px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px; cursor: grab; box-shadow: 0 2px 4px rgba(0,0,0,0.05); font-weight: bold; font-size: 1rem; transition: transform 0.2s, border-color 0.2s; color: var(--text-color); }
+        .vehicle-card:active { cursor: grabbing; transform: scale(0.98); }
+        .vehicle-card:hover { border-color: var(--primary); }
+        /* Add a visual indicator when dragging over a column */
+        .kanban-col.drag-over { background: rgba(82, 56, 255, 0.1); border-color: var(--primary); border-style: dashed;}
+    </style>
+</head>
+<body>
+
+    <!-- Overlay for Drag & Drop -->
+    <div id="drop-zone-overlay" style="display:none;">Drop CSV File Here to Load Data</div>
+
+    <div class="header">
+        <h2>📊 Fleet Management Pro</h2>
+        <button class="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</button>
+    </div>
+    
+    <div id="drop-zone-fallback">Drag and drop your Turo CSV file anywhere on this screen!</div>
+
+    <!-- Summary Cards -->
+    <div id="summary-cards" class="summary-cards">
+        <div class="card">
+            <h3>Gross Revenue</h3>
+            <div id="card-total-rev" class="value">$0</div>
+        </div>
+        <div class="card">
+            <h3>Top Vehicle</h3>
+            <div id="card-top-car" class="value" style="font-size: 1.2rem; align-items:center; display:flex; height:100%;"> - </div>
+        </div>
+        <div class="card">
+            <h3>Total Expenses</h3>
+            <div id="card-expenses" class="value red">$0</div>
+        </div>
+        <div class="card">
+            <h3>Net Profit</h3>
+            <div id="card-net-profit" class="value green">$0</div>
+        </div>
+    </div>
+
+    <!-- Tabs Menu -->
+    <div id="tabs-menu" class="tabs">
+        <button class="tab-btn active" onclick="switchTab('dashboard-tab')">Earnings Chart</button>
+        <button class="tab-btn" onclick="switchTab('fleet-status-tab')">Live Fleet Status 📍</button>
+        <button class="tab-btn" onclick="switchTab('transactions-tab')">Transactions</button>
+        <button class="tab-btn" onclick="switchTab('monthly-tab')">Monthly Grid</button>
+        <button class="tab-btn" onclick="switchTab('expenses-tab')">Expenses Tracker</button>
+    </div>
+
+    <!-- TAB 1: Dashboard (Turo Chart Clone) -->
+    <div id="dashboard-tab" class="tab-content active">
+        <div class="controls-row" style="justify-content: flex-end;">
+            <select id="chart-vehicle-select"><option value="All">All vehicles</option></select>
+            <select id="chart-year-select"><option value="2026">2026</option></select>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="earningsChart"></canvas>
+        </div>
+
+        <div class="custom-legend">
+            <div class="legend-item"><div class="color-box" style="background-color: var(--primary);"></div><span class="legend-amount" id="leg-trip">$0</span><span class="legend-label">Trip earnings</span></div>
+            <div class="legend-item"><div class="color-box" style="background-color: var(--success);"></div><span class="legend-amount" id="leg-reimb">$0</span><span class="legend-label">Reimbursements</span></div>
+            <div class="legend-item"><div class="color-box" style="background-color: var(--danger);"></div><span class="legend-amount" id="leg-missed">$0</span><span class="legend-label">Missed/Refunds</span></div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Live Fleet Status (Drag & Drop) -->
+    <div id="fleet-status-tab" class="tab-content">
+        <p style="color:var(--text-muted); font-size:0.95rem; margin-top:0;"><em>Click and drag your vehicles to update their current status. Your board is saved automatically.</em></p>
+        <div class="kanban-board">
+            <div class="kanban-col" id="col-available" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+                <h3>🟢 Available / Ready</h3>
+                <!-- Cards inject here -->
+            </div>
+            <div class="kanban-col" id="col-trip" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+                <h3>🔵 On Trip</h3>
+                <!-- Cards inject here -->
+            </div>
+            <div class="kanban-col" id="col-maintenance" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+                <h3>🔴 In Maintenance / Cleaning</h3>
+                <!-- Cards inject here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: Transactions -->
+    <div id="transactions-tab" class="tab-content">
+        <div class="controls-row">
+            <h3 style="margin:0; margin-right: auto;" id="table-total-display">Total: $0.00</h3>
+        </div>
+        <div id="vehicle-checkboxes" class="checkbox-group"></div>
+        <div class="controls-row">
+            <input type="date" id="start-date" title="Start Date">
+            <span>to</span>
+            <input type="date" id="end-date" title="End Date">
+            <button class="action-btn" onclick="document.getElementById('start-date').value=''; document.getElementById('end-date').value=''; renderTransactions();">Clear Dates</button>
+            <button class="action-btn" style="background:var(--text-muted);" onclick="checkAllVehicles(true)">Select All</button>
+            <button class="action-btn" style="background:var(--text-muted);" onclick="checkAllVehicles(false)">Deselect All</button>
+        </div>
+        <table>
+            <thead><tr><th>Date</th><th>Trip ID</th><th>Type</th><th>Vehicle</th><th class="text-right">Earnings</th></tr></thead>
+            <tbody id="transactions-body"></tbody>
+        </table>
+    </div>
+
+    <!-- TAB 4: Monthly Summary -->
+    <div id="monthly-tab" class="tab-content">
+        <table id="monthly-table">
+            <thead id="monthly-head"></thead>
+            <tbody id="monthly-body"></tbody>
+        </table>
+    </div>
+
+    <!-- TAB 5: Expenses -->
+    <div id="expenses-tab" class="tab-content">
+        <p style="color:var(--text-muted); font-size:0.9rem;"><em>Expenses are saved locally to your browser. Deducted from Net Profit on the Dashboard.</em></p>
+        <div class="controls-row" style="align-items: flex-end;">
+            <div><label>Date</label><br><input type="date" id="exp-date"></div>
+            <div><label>Vehicle</label><br><select id="exp-vehicle"><option value="General/Other">General Fleet Cost</option></select></div>
+            <div><label>Description</label><br><input type="text" id="exp-desc" placeholder="Insurance, Wash..."></div>
+            <div><label>Amount ($)</label><br><input type="number" id="exp-amount" step="0.01" placeholder="0.00"></div>
+            <button class="action-btn" onclick="addExpense()">+ Add Expense</button>
+        </div>
+        <table>
+            <thead><tr><th>Date</th><th>Vehicle</th><th>Description</th><th class="text-right">Amount</th><th style="text-align:center;">Action</th></tr></thead>
+            <tbody id="expenses-body"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- State Variables ---
+        let csvData = [];
+        let expenses = JSON.parse(localStorage.getItem('turoExpensesPro')) || [];
+        let fleetStatus = JSON.parse(localStorage.getItem('turoFleetStatusPro')) || {};
+        let chartInstance = null;
+
+        // --- Dark Mode Logic ---
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            if(chartInstance) {
+                const isDark = document.body.classList.contains('dark-mode');
+                chartInstance.options.scales.x.ticks.color = isDark ? '#9ca3af' : '#6b7280';
+                chartInstance.options.scales.y.ticks.color = isDark ? '#9ca3af' : '#6b7280';
+                chartInstance.options.scales.y.grid.color = isDark ? '#333333' : '#f3f4f6';
+                chartInstance.update();
+            }
+        }
+
+        // --- Tabs Logic ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- Drag & Drop Initialization (CSV) ---
+        const overlay = document.getElementById('drop-zone-overlay');
+        const fallback = document.getElementById('drop-zone-fallback');
+        
+        document.body.addEventListener('dragover', e => { e.preventDefault(); overlay.style.display = 'flex'; });
+        overlay.addEventListener('dragleave', () => overlay.style.display = 'none');
+        overlay.addEventListener('drop', e => {
+            e.preventDefault(); overlay.style.display = 'none'; fallback.style.display = 'none';
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                Papa.parse(file, { header: true, skipEmptyLines: true, complete: res => { csvData = res.data; initApp(); } });
+            }
+        });
+
+        // --- Main Initialization ---
+        function initApp() {
+            document.getElementById('summary-cards').style.display = 'grid';
+            document.getElementById('tabs-menu').style.display = 'flex';
+
+            const vehicles = [...new Set(csvData.map(r => r.Vehicle))].filter(v => v).sort();
+            const years = [...new Set(csvData.map(r => r.Date ? r.Date.substring(0,4) : null))].filter(y => y).sort().reverse();
+            
+            // Populate Chart Dropdowns
+            const cVehSelect = document.getElementById('chart-vehicle-select');
+            cVehSelect.innerHTML = '<option value="All">All vehicles</option>';
+            vehicles.forEach(v => cVehSelect.innerHTML += `<option value="${v}">${v}</option>`);
+
+            const cYearSelect = document.getElementById('chart-year-select');
+            if(years.length > 0) {
+                cYearSelect.innerHTML = '';
+                years.forEach(y => cYearSelect.innerHTML += `<option value="${y}">${y}</option>`);
+            }
+
+            // Populate Checkboxes & Expense Dropdown
+            const vCheckboxes = document.getElementById('vehicle-checkboxes');
+            const expSelect = document.getElementById('exp-vehicle');
+            vCheckboxes.innerHTML = '';
+            expSelect.innerHTML = '<option value="General Fleet Cost">General Fleet Cost</option>';
+            
+            vehicles.forEach(v => {
+                vCheckboxes.innerHTML += `<label class="checkbox-label"><input type="checkbox" class="vehicle-cb" value="${v}" checked onchange="renderTransactions()"> ${v}</label>`;
+                expSelect.innerHTML += `<option value="${v}">${v}</option>`;
+            });
+
+            // Listeners
+            cVehSelect.addEventListener('change', updateChartAndCards);
+            cYearSelect.addEventListener('change', updateChartAndCards);
+            document.getElementById('start-date').addEventListener('change', renderTransactions);
+            document.getElementById('end-date').addEventListener('change', renderTransactions);
+
+            updateChartAndCards();
+            renderFleetStatus(vehicles);
+            renderTransactions();
+            renderMonthlySummary(vehicles);
+            renderExpenses();
+        }
+
+        // --- Kanban Drag & Drop Logic ---
+        function renderFleetStatus(vehicles) {
+            // Reset contents to just headers
+            document.getElementById('col-available').innerHTML = '<h3>🟢 Available / Ready</h3>';
+            document.getElementById('col-trip').innerHTML = '<h3>🔵 On Trip</h3>';
+            document.getElementById('col-maintenance').innerHTML = '<h3>🔴 In Maintenance / Cleaning</h3>';
+
+            vehicles.forEach((v, index) => {
+                const safeId = 'card-veh-' + index;
+                const statusColId = fleetStatus[v] || 'col-available'; // Default to available
+                
+                const card = document.createElement('div');
+                card.className = 'vehicle-card';
+                card.id = safeId;
+                card.draggable = true;
+                card.setAttribute('data-veh-name', v);
+                card.innerText = v;
+                
+                // Assign drag event
+                card.ondragstart = function(ev) {
+                    ev.dataTransfer.setData("text/plain", ev.target.id);
+                };
+
+                let targetCol = document.getElementById(statusColId);
+                if(!targetCol) targetCol = document.getElementById('col-available');
+                targetCol.appendChild(card);
+            });
+        }
+
+        function allowDrop(ev) {
+            ev.preventDefault();
+            const col = ev.target.closest('.kanban-col');
+            if(col) col.classList.add('drag-over');
+        }
+
+        function dragLeave(ev) {
+            const col = ev.target.closest('.kanban-col');
+            if(col) col.classList.remove('drag-over');
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const col = ev.target.closest('.kanban-col');
+            if (col) {
+                col.classList.remove('drag-over');
+                const dataId = ev.dataTransfer.getData("text/plain");
+                const draggedElement = document.getElementById(dataId);
+                
+                if (draggedElement) {
+                    col.appendChild(draggedElement);
+                    
+                    // Save new location to LocalStorage
+                    const vehName = draggedElement.getAttribute('data-veh-name');
+                    fleetStatus[vehName] = col.id;
+                    localStorage.setItem('turoFleetStatusPro', JSON.stringify(fleetStatus));
+                }
+            }
+        }
+
+        // --- Checkbox Toggle ---
+        function checkAllVehicles(isChecked) {
+            document.querySelectorAll('.vehicle-cb').forEach(cb => cb.checked = isChecked);
+            renderTransactions();
+        }
+
+        // --- Chart & Summary Cards Processing ---
+        function updateChartAndCards() {
+            const selectedVehicle = document.getElementById('chart-vehicle-select').value;
+            const selectedYear = document.getElementById('chart-year-select').value;
+
+            let tripData = Array(12).fill(0); let reimbData = Array(12).fill(0); let missedData = Array(12).fill(0);
+            let totalEarnedChart = 0; let totalTrip = 0; let totalReimb = 0; let totalMissed = 0;
+            
+            // For Global Summary Cards (All-time, regardless of chart filter)
+            let globalTotalRev = 0;
+            let revByCar = {};
+
+            csvData.forEach(row => {
+                if (!row.Earnings || !row.Vehicle || !row.Date) return;
+                let amt = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                
+                // Global Stats
+                globalTotalRev += amt;
+                revByCar[row.Vehicle] = (revByCar[row.Vehicle] || 0) + amt;
+
+                // Chart Stats (Filtered by Year & Vehicle)
+                if (row.Date.substring(0,4) !== selectedYear) return;
+                if (selectedVehicle !== "All" && row.Vehicle !== selectedVehicle) return;
+
+                let monthIdx = parseInt(row.Date.substring(5,7)) - 1;
+                let typeStr = (row.Type || "").toLowerCase();
+                
+                if (amt < 0 || typeStr.includes("missed") || typeStr.includes("failed")) {
+                    missedData[monthIdx] += Math.abs(amt); totalMissed += Math.abs(amt);
+                } else if (typeStr.includes("reimbursement") || typeStr.includes("toll") || typeStr.includes("ticket") || typeStr.includes("gas")) {
+                    reimbData[monthIdx] += amt; totalReimb += amt; totalEarnedChart += amt;
+                } else {
+                    tripData[monthIdx] += amt; totalTrip += amt; totalEarnedChart += amt;
+                }
+            });
+
+            // Update Summary Cards
+            let totalExp = expenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+            let topCar = Object.keys(revByCar).reduce((a, b) => revByCar[a] > revByCar[b] ? a : b, "-");
+            
+            document.getElementById('card-total-rev').textContent = `$${globalTotalRev.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            document.getElementById('card-top-car').textContent = topCar;
+            document.getElementById('card-expenses').textContent = `$${totalExp.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            document.getElementById('card-net-profit').textContent = `$${(globalTotalRev - totalExp).toLocaleString(undefined, {maximumFractionDigits:0})}`;
+
+            // Update Chart Legend
+            document.getElementById('leg-trip').textContent = `$${totalTrip.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            document.getElementById('leg-reimb').textContent = `$${totalReimb.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            document.getElementById('leg-missed').textContent = `$${totalMissed.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+
+            // Render Chart
+            const ctx = document.getElementById('earningsChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            
+            const isDark = document.body.classList.contains('dark-mode');
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+                    datasets: [
+                        { label: 'Trip earnings', data: tripData, backgroundColor: '#5238FF', barPercentage: 0.6 },
+                        { label: 'Reimbursements', data: reimbData, backgroundColor: '#48E593', barPercentage: 0.6 },
+                        { label: 'Missed/Refunds', data: missedData, backgroundColor: '#E54848', barPercentage: 0.6 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { font: { weight: 'bold' }, color: isDark ? '#9ca3af' : '#6b7280' } },
+                        y: { 
+                            stacked: true, position: 'right', border: { display: false }, 
+                            grid: { color: isDark ? '#333333' : '#f3f4f6' },
+                            ticks: { color: isDark ? '#9ca3af' : '#6b7280', callback: val => '$' + val.toLocaleString() }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Render Transactions ---
+        function renderTransactions() {
+            const activeVehicles = Array.from(document.querySelectorAll('.vehicle-cb:checked')).map(cb => cb.value);
+            const start = document.getElementById('start-date').value;
+            const end = document.getElementById('end-date').value;
+            const tbody = document.getElementById('transactions-body');
+            tbody.innerHTML = "";
+            let filteredTotal = 0;
+
+            csvData.forEach(row => {
+                if (!activeVehicles.includes(row.Vehicle)) return;
+                if (row.Date && start && row.Date < start) return;
+                if (row.Date && end && row.Date > end) return;
+                if (!row.Earnings || !row.Vehicle) return;
+
+                let amt = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                filteredTotal += amt;
+                
+                let colorClass = amt > 200 ? "high-earn" : (amt < 0 ? "negative-earn" : "");
+                let tripId = (row['Reservation URL'] || "").match(/reservation\/(\d+)/)?.[1] || "";
+                let shortType = (row.Type || "").split('\n')[0]; // Cleans up the long type string
+
+                tbody.innerHTML += `<tr>
+                    <td>${row.Date}</td><td>${tripId}</td><td>${shortType}</td><td>${row.Vehicle}</td>
+                    <td class="text-right ${colorClass}">${row.Earnings}</td>
+                </tr>`;
+            });
+            document.getElementById('table-total-display').textContent = `Filtered Total: $${filteredTotal.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+        }
+
+        // --- Render Monthly Summary ---
+        function renderMonthlySummary(vehicles) {
+            let data = {}; let monthsSet = new Set();
+            csvData.forEach(r => {
+                if (!r.Earnings || !r.Vehicle || !r.Date) return;
+                let m = r.Date.substring(0,7);
+                let amt = parseFloat(r.Earnings.replace(/[\$,]/g, '')) || 0;
+                monthsSet.add(m);
+                if(!data[r.Vehicle]) data[r.Vehicle] = {};
+                data[r.Vehicle][m] = (data[r.Vehicle][m] || 0) + amt;
+            });
+
+            let months = Array.from(monthsSet).sort();
+            document.getElementById('monthly-head').innerHTML = `<tr><th>Vehicle</th>` + months.map(m => `<th class="text-right">${m}</th>`).join('') + `<th class="text-right">Total</th></tr>`;
+
+            let tbody = "";
+            vehicles.forEach(v => {
+                let carTot = 0;
+                let cells = `<td><strong>${v}</strong></td>`;
+                months.forEach(m => {
+                    let val = data[v]?.[m] || 0;
+                    carTot += val;
+                    cells += `<td class="text-right">$${val.toFixed(2)}</td>`;
+                });
+                tbody += `<tr>${cells}<td class="text-right"><strong>$${carTot.toFixed(2)}</strong></td></tr>`;
+            });
+            document.getElementById('monthly-body').innerHTML = tbody;
+        }
+
+        // --- Expense Manager ---
+        function renderExpenses() {
+            const tbody = document.getElementById('expenses-body');
+            tbody.innerHTML = "";
+            expenses.sort((a,b) => b.date.localeCompare(a.date)).forEach((exp, index) => {
+                tbody.innerHTML += `<tr>
+                    <td>${exp.date}</td><td>${exp.vehicle}</td><td>${exp.desc}</td>
+                    <td class="text-right">$${parseFloat(exp.amount).toFixed(2)}</td>
+                    <td style="text-align:center;"><button class="delete-btn" onclick="deleteExpense(${index})">Remove</button></td>
+                </tr>`;
+            });
+            if(csvData.length > 0) updateChartAndCards(); // Re-sync Net Profit card
+        }
+
+        function addExpense() {
+            const date = document.getElementById('exp-date').value;
+            const vehicle = document.getElementById('exp-vehicle').value;
+            const desc = document.getElementById('exp-desc').value;
+            const amount = document.getElementById('exp-amount').value;
+
+            if(!date || !desc || !amount) { alert("Please fill out Date, Description, and Amount."); return; }
+
+            expenses.push({ date, vehicle, desc, amount });
+            localStorage.setItem('turoExpensesPro', JSON.stringify(expenses));
+            document.getElementById('exp-desc').value = ''; document.getElementById('exp-amount').value = '';
+            renderExpenses();
+        }
+
+        function deleteExpense(index) {
+            expenses.splice(index, 1);
+            localStorage.setItem('turoExpensesPro', JSON.stringify(expenses));
+            renderExpenses();
+        }
+    </script>
+</body>
+</html>

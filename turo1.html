@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turo Fleet Management Pro</title>
+    <!-- PapaParse for CSV reading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Chart.js for Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* CSS Variables for Dark Mode Support */
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --border-color: #dee2e6;
+            --primary: #007bff;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+        }
+
+        .dark-mode {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --card-bg: #1e1e1e;
+            --border-color: #333;
+            --primary: #3794ff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            max-width: 1200px;
+            margin: auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Header & Dark Mode Toggle */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .theme-toggle {
+            background: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Drag Zone */
+        #drop-zone {
+            width: 100%;
+            height: 100px;
+            border: 3px dashed var(--primary);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background-color: var(--card-bg);
+            cursor: pointer;
+        }
+        #drop-zone.dragover { background-color: rgba(0, 123, 255, 0.1); }
+
+        /* Summary Cards */
+        .summary-cards {
+            display: none;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+            text-align: center;
+        }
+        .card h3 { margin: 0 0 10px 0; font-size: 1rem; color: #6c757d; }
+        .card .value { font-size: 1.8rem; font-weight: bold; color: var(--primary); }
+        .card .value.green { color: var(--success); }
+
+        /* Tabs */
+        .tabs {
+            display: none;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            color: #6c757d;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+        }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: bold; }
+        .tab-content { display: none; background: var(--card-bg); padding: 20px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .tab-content.active { display: block; }
+
+        /* Tables & Filters */
+        #controls { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        select, input { padding: 8px; border-radius: 5px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid var(--border-color); padding: 12px; text-align: left; }
+        th { background-color: rgba(0, 123, 255, 0.1); }
+        .text-right { text-align: right; }
+        
+        /* Color Coded Statuses */
+        .high-earn { color: var(--success); font-weight: bold; }
+        .low-earn { color: var(--warning); }
+        .negative-earn { color: var(--danger); }
+
+        /* Chart Container */
+        .chart-container { position: relative; height: 400px; width: 100%; margin-top: 20px; }
+
+        /* Expense Form */
+        .expense-form { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; }
+        button.action-btn { padding: 9px 15px; background: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;}
+        button.action-btn:hover { opacity: 0.9; }
+        .delete-btn { background: var(--danger); color: white; border: none; border-radius: 3px; cursor: pointer; padding: 5px 10px;}
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>📊 Turo Fleet Management Pro</h2>
+        <button class="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</button>
+    </div>
+    
+    <div id="drop-zone">Drag and drop your Turo CSV file here</div>
+
+    <!-- Summary Cards (Visible after load) -->
+    <div id="summary-cards" class="summary-cards">
+        <div class="card">
+            <h3>Gross All-Time Revenue</h3>
+            <div id="card-total-rev" class="value green">$0.00</div>
+        </div>
+        <div class="card">
+            <h3>Top Performing Vehicle</h3>
+            <div id="card-top-car" class="value">-</div>
+        </div>
+        <div class="card">
+            <h3>Total Fleet Expenses</h3>
+            <div id="card-expenses" class="value" style="color: #dc3545;">$0.00</div>
+        </div>
+        <div class="card">
+            <h3>True Net Profit</h3>
+            <div id="card-net-profit" class="value green">$0.00</div>
+        </div>
+    </div>
+
+    <!-- Tabs Menu -->
+    <div id="tabs-menu" class="tabs">
+        <button class="tab-btn active" onclick="switchTab('dashboard-tab')">Dashboard & Charts</button>
+        <button class="tab-btn" onclick="switchTab('transactions-tab')">Transactions</button>
+        <button class="tab-btn" onclick="switchTab('monthly-tab')">Monthly Summary</button>
+        <button class="tab-btn" onclick="switchTab('expenses-tab')">Expenses & Net Profit</button>
+    </div>
+
+    <!-- TAB 1: Dashboard (Charts) -->
+    <div id="dashboard-tab" class="tab-content active">
+        <h3>Monthly Revenue by Vehicle</h3>
+        <div class="chart-container">
+            <canvas id="revenueChart"></canvas>
+        </div>
+    </div>
+
+    <!-- TAB 2: Transactions -->
+    <div id="transactions-tab" class="tab-content">
+        <div id="controls">
+            <select id="vehicle-select"><option value="All">-- All Vehicles --</option></select>
+            <input type="date" id="start-date" title="Start Date">
+            <input type="date" id="end-date" title="End Date">
+            <button class="action-btn" onclick="document.getElementById('start-date').value=''; document.getElementById('end-date').value=''; renderTransactions();">Clear Dates</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Trip ID</th>
+                    <th>Vehicle</th>
+                    <th class="text-right">Earnings</th>
+                </tr>
+            </thead>
+            <tbody id="transactions-body"></tbody>
+        </table>
+    </div>
+
+    <!-- TAB 3: Monthly Summary -->
+    <div id="monthly-tab" class="tab-content">
+        <table id="monthly-table">
+            <thead id="monthly-head"></thead>
+            <tbody id="monthly-body"></tbody>
+        </table>
+    </div>
+
+    <!-- TAB 4: Expenses & Net Profit -->
+    <div id="expenses-tab" class="tab-content">
+        <p><em>Note: Expenses entered here are saved directly to your browser using localStorage.</em></p>
+        <div class="expense-form">
+            <div><label>Date</label><br><input type="date" id="exp-date"></div>
+            <div><label>Vehicle</label><br><select id="exp-vehicle"><option value="General/Other">General/Other</option></select></div>
+            <div><label>Description (e.g. Wash, Parts)</label><br><input type="text" id="exp-desc" placeholder="Car wash..."></div>
+            <div><label>Amount ($)</label><br><input type="number" id="exp-amount" step="0.01" placeholder="25.00"></div>
+            <button class="action-btn" onclick="addExpense()">+ Add Expense</button>
+        </div>
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Vehicle</th><th>Description</th><th class="text-right">Amount</th><th>Action</th></tr>
+            </thead>
+            <tbody id="expenses-body"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- State Variables ---
+        let csvData = [];
+        let expenses = JSON.parse(localStorage.getItem('turoExpenses')) || [];
+        let chartInstance = null;
+
+        // --- Dark Mode Logic ---
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            if(chartInstance) {
+                chartInstance.options.scales.x.ticks.color = isDark ? '#e0e0e0' : '#333';
+                chartInstance.options.scales.y.ticks.color = isDark ? '#e0e0e0' : '#333';
+                chartInstance.update();
+            }
+        }
+
+        // --- Tabs Logic ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- Drag & Drop Initialization ---
+        const dropZone = document.getElementById('drop-zone');
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                dropZone.innerHTML = `Loaded: ${file.name} ✅`;
+                Papa.parse(file, { header: true, skipEmptyLines: true, complete: res => { csvData = res.data; initDashboard(); } });
+            }
+        });
+
+        // --- Main Initialization ---
+        function initDashboard() {
+            document.getElementById('summary-cards').style.display = 'grid';
+            document.getElementById('tabs-menu').style.display = 'flex';
+
+            const vehicles = [...new Set(csvData.map(r => r.Vehicle))].filter(v => v).sort();
+            
+            // Populate Dropdowns
+            const vSelect = document.getElementById('vehicle-select');
+            const expSelect = document.getElementById('exp-vehicle');
+            vSelect.innerHTML = '<option value="All">-- All Vehicles --</option>';
+            expSelect.innerHTML = '<option value="General Fleet Cost">General Fleet Cost</option>';
+            
+            vehicles.forEach(v => {
+                vSelect.innerHTML += `<option value="${v}">${v}</option>`;
+                expSelect.innerHTML += `<option value="${v}">${v}</option>`;
+            });
+
+            // Listeners
+            vSelect.addEventListener('change', renderTransactions);
+            document.getElementById('start-date').addEventListener('change', renderTransactions);
+            document.getElementById('end-date').addEventListener('change', renderTransactions);
+
+            updateCardsAndChart(vehicles);
+            renderTransactions();
+            renderMonthlySummary(vehicles);
+            renderExpenses();
+        }
+
+        // --- Data Processing for Cards & Charts ---
+        function updateCardsAndChart(vehicles) {
+            let totalRev = 0;
+            let revByCar = {};
+            let monthlyData = {}; // Format: { "YYYY-MM": { "Car A": 100, "Car B": 200 } }
+
+            csvData.forEach(row => {
+                if (!row.Earnings || !row.Vehicle || !row.Date) return;
+                let amt = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                let month = row.Date.substring(0, 7);
+
+                totalRev += amt;
+                revByCar[row.Vehicle] = (revByCar[row.Vehicle] || 0) + amt;
+                
+                if(!monthlyData[month]) monthlyData[month] = {};
+                monthlyData[month][row.Vehicle] = (monthlyData[month][row.Vehicle] || 0) + amt;
+            });
+
+            // Calculate Expenses
+            let totalExp = expenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+
+            // Update Cards
+            let topCar = Object.keys(revByCar).reduce((a, b) => revByCar[a] > revByCar[b] ? a : b, "-");
+            document.getElementById('card-total-rev').textContent = `$${totalRev.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            document.getElementById('card-top-car').textContent = topCar;
+            document.getElementById('card-expenses').textContent = `$${totalExp.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            document.getElementById('card-net-profit').textContent = `$${(totalRev - totalExp).toLocaleString(undefined, {minimumFractionDigits:2})}`;
+
+            // Build Chart.js
+            let months = Object.keys(monthlyData).sort();
+            let datasets = vehicles.map((car, index) => {
+                // Generate distinct colors based on index
+                let hue = index * 60; 
+                return {
+                    label: car,
+                    data: months.map(m => monthlyData[m][car] || 0),
+                    backgroundColor: `hsl(${hue}, 70%, 50%)`,
+                };
+            });
+
+            if(chartInstance) chartInstance.destroy();
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: months, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // --- Render Transactions (With Color Coding) ---
+        function renderTransactions() {
+            const vFilter = document.getElementById('vehicle-select').value;
+            const start = document.getElementById('start-date').value;
+            const end = document.getElementById('end-date').value;
+            const tbody = document.getElementById('transactions-body');
+            tbody.innerHTML = "";
+
+            csvData.forEach(row => {
+                if (vFilter !== "All" && row.Vehicle !== vFilter) return;
+                if (row.Date && start && row.Date < start) return;
+                if (row.Date && end && row.Date > end) return;
+                if (!row.Earnings || !row.Vehicle) return;
+
+                let amt = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                
+                // Color coding logic
+                let colorClass = "";
+                if (amt > 200) colorClass = "high-earn";
+                else if (amt < 0) colorClass = "negative-earn";
+                else if (amt < 50) colorClass = "low-earn";
+
+                let tripId = (row['Reservation URL'] || "").match(/reservation\/(\d+)/)?.[1] || "";
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${row.Date}</td>
+                        <td>${tripId}</td>
+                        <td>${row.Vehicle}</td>
+                        <td class="text-right ${colorClass}">${row.Earnings}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // --- Render Monthly Summary Grid ---
+        function renderMonthlySummary(vehicles) {
+            let data = {};
+            let monthsSet = new Set();
+            
+            csvData.forEach(r => {
+                if (!r.Earnings || !r.Vehicle || !r.Date) return;
+                let m = r.Date.substring(0,7);
+                let amt = parseFloat(r.Earnings.replace(/[\$,]/g, '')) || 0;
+                monthsSet.add(m);
+                if(!data[r.Vehicle]) data[r.Vehicle] = {};
+                data[r.Vehicle][m] = (data[r.Vehicle][m] || 0) + amt;
+            });
+
+            let months = Array.from(monthsSet).sort();
+            let thead = `<tr><th>Vehicle</th>` + months.map(m => `<th class="text-right">${m}</th>`).join('') + `<th class="text-right">Total</th></tr>`;
+            document.getElementById('monthly-head').innerHTML = thead;
+
+            let tbody = "";
+            vehicles.forEach(v => {
+                let carTot = 0;
+                let cells = `<td style="font-weight:bold;">${v}</td>`;
+                months.forEach(m => {
+                    let val = data[v]?.[m] || 0;
+                    carTot += val;
+                    cells += `<td class="text-right">$${val.toFixed(2)}</td>`;
+                });
+                tbody += `<tr>${cells}<td class="text-right" style="background:var(--border-color); font-weight:bold;">$${carTot.toFixed(2)}</td></tr>`;
+            });
+            document.getElementById('monthly-body').innerHTML = tbody;
+        }
+
+        // --- Expense Manager ---
+        function renderExpenses() {
+            const tbody = document.getElementById('expenses-body');
+            tbody.innerHTML = "";
+            
+            // Sort expenses by date descending
+            expenses.sort((a,b) => b.date.localeCompare(a.date)).forEach((exp, index) => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${exp.date}</td>
+                        <td>${exp.vehicle}</td>
+                        <td>${exp.desc}</td>
+                        <td class="text-right">$${parseFloat(exp.amount).toFixed(2)}</td>
+                        <td style="text-align:center;"><button class="delete-btn" onclick="deleteExpense(${index})">X</button></td>
+                    </tr>
+                `;
+            });
+            // Re-run the card updates to recalculate Net Profit
+            if(csvData.length > 0) {
+                const vehicles = [...new Set(csvData.map(r => r.Vehicle))].filter(v => v);
+                updateCardsAndChart(vehicles);
+            }
+        }
+
+        function addExpense() {
+            const date = document.getElementById('exp-date').value;
+            const vehicle = document.getElementById('exp-vehicle').value;
+            const desc = document.getElementById('exp-desc').value;
+            const amount = document.getElementById('exp-amount').value;
+
+            if(!date || !desc || !amount) {
+                alert("Please fill out Date, Description, and Amount.");
+                return;
+            }
+
+            expenses.push({ date, vehicle, desc, amount });
+            localStorage.setItem('turoExpenses', JSON.stringify(expenses));
+            
+            // Clear inputs
+            document.getElementById('exp-desc').value = '';
+            document.getElementById('exp-amount').value = '';
+            
+            renderExpenses();
+        }
+
+        function deleteExpense(index) {
+            expenses.splice(index, 1);
+            localStorage.setItem('turoExpenses', JSON.stringify(expenses));
+            renderExpenses();
+        }
+    </script>
+</body>
+</html>

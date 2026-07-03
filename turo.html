@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turo Earnings Dashboard</title>
+    <!-- PapaParse safely reads CSV files that have tricky formatting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 20px;
+            max-width: 1000px;
+            margin: auto;
+            color: #333;
+        }
+        h2 { text-align: center; }
+        
+        /* Drag and Drop Area */
+        #drop-zone {
+            width: 100%;
+            height: 120px;
+            border: 3px dashed #007bff;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #007bff;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background-color: #f8f9fa;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+        #drop-zone.dragover {
+            background-color: #e2e6ea;
+            border-color: #0056b3;
+        }
+
+        /* Tabs Navigation */
+        .tabs {
+            display: none; /* Hidden until file is loaded */
+            border-bottom: 2px solid #dee2e6;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            color: #6c757d;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover {
+            color: #007bff;
+        }
+        .tab-btn.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+            font-weight: bold;
+        }
+        
+        /* Tab Content Areas */
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Controls / Filters */
+        #controls {
+            flex-wrap: wrap;
+            gap: 15px;
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: space-between;
+            display: flex;
+        }
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        select, input[type="date"] {
+            padding: 8px;
+            font-size: 1rem;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        select { min-width: 200px; }
+        .btn-secondary {
+            padding: 8px 12px;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .btn-secondary:hover { background-color: #5a6268; }
+        
+        #total-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #28a745;
+            min-width: 200px;
+            text-align: right;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            text-align: left;
+        }
+        th { background-color: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f8f9fa; }
+        .text-right { text-align: right; }
+        .text-bold { font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>🚗 Turo CSV Earnings Dashboard</h2>
+    
+    <div id="drop-zone">Drag and drop your Turo CSV file here</div>
+
+    <!-- TABS MENU -->
+    <div id="tabs-menu" class="tabs">
+        <button class="tab-btn active" onclick="switchTab('transactions-tab')">Transactions</button>
+        <button class="tab-btn" onclick="switchTab('monthly-tab')">Monthly Summary</button>
+    </div>
+
+    <!-- TAB 1: TRANSACTIONS -->
+    <div id="transactions-tab" class="tab-content active">
+        <div id="controls">
+            <div class="filter-group">
+                <label for="vehicle-select"><strong>Vehicle:</strong></label>
+                <select id="vehicle-select">
+                    <option value="All">-- Show All Vehicles --</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="start-date"><strong>From:</strong></label>
+                <input type="date" id="start-date">
+                
+                <label for="end-date"><strong>To:</strong></label>
+                <input type="date" id="end-date">
+                
+                <button class="btn-secondary" id="clear-dates">Clear Dates</button>
+            </div>
+
+            <div id="total-display">Total: $0.00</div>
+        </div>
+
+        <table id="results-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Trip ID</th>
+                    <th>Trip Details (Type)</th>
+                    <th>Vehicle</th>
+                    <th class="text-right">Earnings</th>
+                </tr>
+            </thead>
+            <tbody id="table-body">
+                <tr><td colspan="5" style="text-align:center;">Please load a CSV file above.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- TAB 2: MONTHLY SUMMARY -->
+    <div id="monthly-tab" class="tab-content">
+        <table id="monthly-table">
+            <thead id="monthly-table-head">
+                <!-- Months headers will appear here -->
+            </thead>
+            <tbody id="monthly-table-body">
+                <!-- Monthly data will appear here -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- Elements ---
+        const dropZone = document.getElementById('drop-zone');
+        const vehicleSelect = document.getElementById('vehicle-select');
+        const startDateInput = document.getElementById('start-date');
+        const endDateInput = document.getElementById('end-date');
+        const clearDatesBtn = document.getElementById('clear-dates');
+        const tableBody = document.getElementById('table-body');
+        const totalDisplay = document.getElementById('total-display');
+        const tabsMenu = document.getElementById('tabs-menu');
+        
+        let csvData = [];
+
+        // --- Tab Switching Logic ---
+        function switchTab(tabId) {
+            // Remove active classes from buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            // Activate the clicked button and target tab
+            event.target.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- Drag and Drop Logic ---
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            
+            if (file && file.name.endsWith('.csv')) {
+                dropZone.innerHTML = `Loaded: ${file.name} ✅`;
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        csvData = results.data;
+                        setupDashboard();
+                    }
+                });
+            } else {
+                alert('Please drop a valid .csv file.');
+            }
+        });
+
+        // --- Setup After File Load ---
+        function setupDashboard() {
+            // Reveal Tabs
+            tabsMenu.style.display = 'flex';
+
+            // Extract unique vehicles for dropdown
+            const vehicles = [...new Set(csvData.map(row => row.Vehicle))].filter(v => v);
+            vehicleSelect.innerHTML = '<option value="All">-- Show All Vehicles --</option>';
+            vehicles.sort().forEach(vehicle => {
+                const option = document.createElement('option');
+                option.value = vehicle;
+                option.textContent = vehicle;
+                vehicleSelect.appendChild(option);
+            });
+
+            // Render both tabs
+            renderTransactionsTable();
+            renderMonthlySummary();
+        }
+
+        // --- Event Listeners for Filters (Tab 1) ---
+        vehicleSelect.addEventListener('change', renderTransactionsTable);
+        startDateInput.addEventListener('change', renderTransactionsTable);
+        endDateInput.addEventListener('change', renderTransactionsTable);
+        
+        clearDatesBtn.addEventListener('click', () => {
+            startDateInput.value = '';
+            endDateInput.value = '';
+            renderTransactionsTable();
+        });
+
+        // --- Render TAB 1: Transactions ---
+        function renderTransactionsTable() {
+            const selectedVehicle = vehicleSelect.value;
+            const startDate = startDateInput.value;
+            const endDate = endDateInput.value;
+
+            tableBody.innerHTML = "";
+            let totalEarnings = 0;
+
+            csvData.forEach(row => {
+                if (selectedVehicle !== "All" && row.Vehicle !== selectedVehicle) return; 
+                if (row.Date) {
+                    if (startDate && row.Date < startDate) return;
+                    if (endDate && row.Date > endDate) return;
+                }
+                if (!row.Earnings || !row.Vehicle) return;
+
+                const numericEarnings = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                let tripId = "";
+                if (row['Reservation URL']) {
+                    const match = row['Reservation URL'].match(/reservation\/(\d+)/);
+                    if (match) tripId = match[1];
+                }
+                
+                totalEarnings += numericEarnings;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.Date || ''}</td>
+                    <td>${tripId}</td>
+                    <td>${row.Type || ''}</td>
+                    <td>${row.Vehicle || ''}</td>
+                    <td class="text-right">${row.Earnings}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            totalDisplay.textContent = `Total: $${totalEarnings.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        }
+
+        // --- Render TAB 2: Monthly Summary ---
+        function renderMonthlySummary() {
+            const summaryHead = document.getElementById('monthly-table-head');
+            const summaryBody = document.getElementById('monthly-table-body');
+            summaryHead.innerHTML = "";
+            summaryBody.innerHTML = "";
+
+            let dataByVehicle = {}; 
+            let allMonths = new Set();
+            let grandTotalAllCars = 0;
+
+            // Group data by Vehicle and YYYY-MM
+            csvData.forEach(row => {
+                if (!row.Earnings || !row.Vehicle || !row.Date) return;
+                
+                let numericEarnings = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;
+                let month = row.Date.substring(0, 7); // Extracts 'YYYY-MM'
+                
+                allMonths.add(month);
+
+                if (!dataByVehicle[row.Vehicle]) dataByVehicle[row.Vehicle] = {};
+                if (!dataByVehicle[row.Vehicle][month]) dataByVehicle[row.Vehicle][month] = 0;
+                
+                dataByVehicle[row.Vehicle][month] += numericEarnings;
+                grandTotalAllCars += numericEarnings;
+            });
+
+            // Sort months chronologically
+            let monthsArray = Array.from(allMonths).sort();
+            let vehiclesArray = Object.keys(dataByVehicle).sort();
+
+            // Format month headers (e.g., "2026-06" to "Jun 2026")
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            let formattedMonths = monthsArray.map(m => {
+                let parts = m.split('-');
+                return `${monthNames[parseInt(parts[1]) - 1]} ${parts[0]}`;
+            });
+
+            // Build Header Row
+            let headRow = document.createElement('tr');
+            headRow.innerHTML = `<th>Vehicle</th>` + formattedMonths.map(m => `<th class="text-right">${m}</th>`).join('') + `<th class="text-right text-bold">Car Total</th>`;
+            summaryHead.appendChild(headRow);
+
+            // Build Data Rows
+            let monthlyTotals = {}; // To calculate the bottom row totals
+            monthsArray.forEach(m => monthlyTotals[m] = 0);
+
+            vehiclesArray.forEach(v => {
+                let rowTr = document.createElement('tr');
+                let carTotal = 0;
+                let cellsHtml = `<td class="text-bold">${v}</td>`;
+                
+                monthsArray.forEach(m => {
+                    let val = dataByVehicle[v][m] || 0;
+                    carTotal += val;
+                    monthlyTotals[m] += val;
+                    cellsHtml += `<td class="text-right">$${val.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
+                });
+                
+                cellsHtml += `<td class="text-right text-bold" style="background-color: #e9ecef;">$${carTotal.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
+                rowTr.innerHTML = cellsHtml;
+                summaryBody.appendChild(rowTr);
+            });
+
+            // Build Bottom Totals Row
+            let totalRow = document.createElement('tr');
+            totalRow.style.backgroundColor = '#d4edda'; // Light green for grand total
+            let totalCellsHtml = `<td class="text-bold">ALL CARS TOTAL</td>`;
+            
+            monthsArray.forEach(m => {
+                totalCellsHtml += `<td class="text-right text-bold">$${monthlyTotals[m].toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
+            });
+            
+            totalCellsHtml += `<td class="text-right text-bold" style="font-size: 1.1em;">$${grandTotalAllCars.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>`;
+            totalRow.innerHTML = totalCellsHtml;
+            summaryBody.appendChild(totalRow);
+        }
+    </script>
+</body>
+</html>

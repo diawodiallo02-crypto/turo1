@@ -1,0 +1,228 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2685.6">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+  </style>
+</head>
+<body>
+<p class="p1">&lt;!DOCTYPE html&gt;</p>
+<p class="p1">&lt;html lang="en"&gt;</p>
+<p class="p1">&lt;head&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;meta charset="UTF-8"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;title&gt;Turo Earnings Dashboard&lt;/title&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;!-- PapaParse safely reads CSV files that have tricky formatting --&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"&gt;&lt;/script&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;style&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>body {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>padding: 20px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>max-width: 900px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>margin: auto;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>color: #333;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>h2 { text-align: center; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>#drop-zone {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>width: 100%;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>height: 150px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border: 3px dashed #007bff;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border-radius: 10px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>display: flex;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>align-items: center;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>justify-content: center;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>color: #007bff;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-size: 1.2rem;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-weight: bold;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>margin-bottom: 20px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>background-color: #f8f9fa;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>transition: background-color 0.2s, border-color 0.2s;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>#drop-zone.dragover {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>background-color: #e2e6ea;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border-color: #0056b3;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>#controls {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>display: none;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>background: #f1f3f5;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>padding: 15px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border-radius: 8px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>margin-bottom: 20px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>display: flex;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>justify-content: space-between;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>align-items: center;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>select {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>padding: 8px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-size: 1rem;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border-radius: 5px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border: 1px solid #ccc;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>min-width: 250px;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>#total-display {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-size: 1.2rem;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>font-weight: bold;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>color: #28a745;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>table {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>width: 100%;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border-collapse: collapse;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>margin-top: 10px;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>th, td {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>border: 1px solid #dee2e6;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>padding: 10px;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>text-align: left;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>th { background-color: #007bff; color: white; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>tr:nth-child(even) { background-color: #f8f9fa; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.text-right { text-align: right; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.hide { display: none !important; }</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/style&gt;</p>
+<p class="p1">&lt;/head&gt;</p>
+<p class="p1">&lt;body&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;h2&gt;🚗 Turo CSV Earnings Filter&lt;/h2&gt;</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div id="drop-zone"&gt;Drag and drop your Turo CSV file here&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div id="controls" class="hide"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label for="vehicle-select"&gt;&lt;strong&gt;Filter by Vehicle:&lt;/strong&gt;&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select id="vehicle-select"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;option value="All"&gt;-- Show All Vehicles --&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div id="total-display"&gt;Total Earnings: $0.00&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;table id="results-table" class="hide"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;thead&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;th&gt;Date&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;th&gt;Trip Details (Type)&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;th&gt;Vehicle&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;th class="text-right"&gt;Earnings&lt;/th&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/tr&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/thead&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;tbody id="table-body"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;!-- Data will appear here --&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/tbody&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/table&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;script&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const dropZone = document.getElementById('drop-zone');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const vehicleSelect = document.getElementById('vehicle-select');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const controls = document.getElementById('controls');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const resultsTable = document.getElementById('results-table');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const tableBody = document.getElementById('table-body');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const totalDisplay = document.getElementById('total-display');</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>let csvData = [];</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>// --- Drag and Drop Logic ---</p>
+<p class="p1"><span class="Apple-converted-space">        </span>dropZone.addEventListener('dragover', (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>e.preventDefault();</p>
+<p class="p1"><span class="Apple-converted-space">            </span>dropZone.classList.add('dragover');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>dropZone.addEventListener('dragleave', () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>dropZone.classList.remove('dragover');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>dropZone.addEventListener('drop', (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>e.preventDefault();</p>
+<p class="p1"><span class="Apple-converted-space">            </span>dropZone.classList.remove('dragover');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const file = e.dataTransfer.files[0];</p>
+<p class="p2"><span class="Apple-converted-space">            </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>if (file &amp;&amp; file.name.endsWith('.csv')) {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>dropZone.innerHTML = `Loaded: ${file.name} ✅`;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>parseCSV(file);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>} else {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>alert('Please drop a valid .csv file.');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>// --- CSV Parsing Logic ---</p>
+<p class="p1"><span class="Apple-converted-space">        </span>function parseCSV(file) {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>Papa.parse(file, {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>header: true,</p>
+<p class="p1"><span class="Apple-converted-space">                </span>skipEmptyLines: true,</p>
+<p class="p1"><span class="Apple-converted-space">                </span>complete: function(results) {</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>csvData = results.data;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>setupDashboard();</p>
+<p class="p1"><span class="Apple-converted-space">                </span>}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>});</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>// --- Setup Dropdown and Render Table ---</p>
+<p class="p1"><span class="Apple-converted-space">        </span>function setupDashboard() {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>// Extract unique vehicles, ignoring blank ones (like payments)</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const vehicles = [...new Set(csvData.map(row =&gt; row.Vehicle))].filter(v =&gt; v);</p>
+<p class="p2"><span class="Apple-converted-space">            </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>// Populate dropdown</p>
+<p class="p1"><span class="Apple-converted-space">            </span>vehicleSelect.innerHTML = '&lt;option value="All"&gt;-- Show All Vehicles --&lt;/option&gt;';</p>
+<p class="p1"><span class="Apple-converted-space">            </span>vehicles.forEach(vehicle =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const option = document.createElement('option');</p>
+<p class="p1"><span class="Apple-converted-space">                </span>option.value = vehicle;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>option.textContent = vehicle;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>vehicleSelect.appendChild(option);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>// Show controls and initial table</p>
+<p class="p1"><span class="Apple-converted-space">            </span>controls.classList.remove('hide');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>resultsTable.classList.remove('hide');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>renderTable("All");</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>// --- Handle Dropdown Change ---</p>
+<p class="p1"><span class="Apple-converted-space">        </span>vehicleSelect.addEventListener('change', (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>renderTable(e.target.value);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>// --- Render the Data ---</p>
+<p class="p1"><span class="Apple-converted-space">        </span>function renderTable(selectedVehicle) {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>tableBody.innerHTML = "";</p>
+<p class="p1"><span class="Apple-converted-space">            </span>let totalEarnings = 0;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>csvData.forEach(row =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>// Filter logic</p>
+<p class="p1"><span class="Apple-converted-space">                </span>if (selectedVehicle !== "All" &amp;&amp; row.Vehicle !== selectedVehicle) {</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>return;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>}</p>
+<p class="p2"><span class="Apple-converted-space">                </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>// Skip rows that don't have earnings (like failed payments)</p>
+<p class="p1"><span class="Apple-converted-space">                </span>if (!row.Earnings) return;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>// Clean currency string (e.g., "$1,200.50" -&gt; 1200.50)</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const numericEarnings = parseFloat(row.Earnings.replace(/[\$,]/g, '')) || 0;</p>
+<p class="p2"><span class="Apple-converted-space">                </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>// Only show rows that actually belong to a vehicle</p>
+<p class="p1"><span class="Apple-converted-space">                </span>if (row.Vehicle) {</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>totalEarnings += numericEarnings;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>const tr = document.createElement('tr');</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>tr.innerHTML = `</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;td&gt;${row.Date || ''}&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;td&gt;${row.Type || ''}&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;td&gt;${row.Vehicle || ''}&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;td class="text-right"&gt;${row.Earnings}&lt;/td&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>`;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>tableBody.appendChild(tr);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>// Update Total</p>
+<p class="p1"><span class="Apple-converted-space">            </span>totalDisplay.textContent = `Total Earnings: $${totalEarnings.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/script&gt;</p>
+<p class="p1">&lt;/body&gt;</p>
+<p class="p1">&lt;/html&gt;</p>
+</body>
+</html>
